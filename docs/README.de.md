@@ -28,7 +28,7 @@
 </p>
 
 <a href="https://github.com/armannnj/ImageSwaper/releases/latest">
-  <img src="https://img.shields.io/badge/Signierte_APK_herunterladen-v1.1.0-10B981?style=for-the-badge&logo=android&logoColor=white" alt="APK herunterladen" />
+  <img src="https://img.shields.io/badge/Signierte_APK_herunterladen-v1.1.1-10B981?style=for-the-badge&logo=android&logoColor=white" alt="APK herunterladen" />
 </a>
 
 </div>

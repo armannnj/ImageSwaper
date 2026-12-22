@@ -18,8 +18,10 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.outlined.Language
@@ -34,6 +36,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -60,6 +63,7 @@ fun LanguageOnboardingScreen(
     onConfirmLanguage: (AppLanguage) -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val languages = remember { AppLanguage.entries.toList() }
 
     Scaffold(
         containerColor = ObsidianBackground,
@@ -153,7 +157,7 @@ fun LanguageOnboardingScreen(
                     .weight(1f)
                     .fillMaxWidth()
             ) {
-                items(AppLanguage.entries, key = { it.code }) { language ->
+                items(languages, key = { it.code }) { language ->
                     LanguageOptionRow(
                         language = language,
                         isSelected = language == selectedLanguage,
@@ -174,6 +178,7 @@ fun LanguagePickerDialog(
     onDismiss: () -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val languages = remember { AppLanguage.entries.toList() }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -195,13 +200,14 @@ fun LanguagePickerDialog(
             }
         },
         text = {
-            LazyColumn(
+            Column(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 380.dp)
+                    .verticalScroll(rememberScrollState())
             ) {
-                items(AppLanguage.entries, key = { it.code }) { language ->
+                languages.forEach { language ->
                     LanguageOptionRow(
                         language = language,
                         isSelected = language == selectedLanguage,

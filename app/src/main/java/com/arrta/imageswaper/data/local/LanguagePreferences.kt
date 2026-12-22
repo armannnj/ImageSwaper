@@ -13,26 +13,36 @@ data class LanguagePreferenceState(
 
 class LanguagePreferences(context: Context) {
 
-    private val prefs = context.applicationContext.getSharedPreferences(
-        PREFS_NAME,
-        Context.MODE_PRIVATE
-    )
+    private val prefs = runCatching {
+        context.applicationContext.getSharedPreferences(
+            PREFS_NAME,
+            Context.MODE_PRIVATE
+        )
+    }.getOrNull()
 
     private val _state = MutableStateFlow(loadInitialState())
     val state: StateFlow<LanguagePreferenceState> = _state.asStateFlow()
 
     private fun loadInitialState(): LanguagePreferenceState {
-        val hasSelected = prefs.getBoolean(KEY_HAS_SELECTED, false)
-        val savedCode = prefs.getString(KEY_LANGUAGE_CODE, null)
-        val language = if (savedCode != null) {
-            AppLanguage.fromCode(savedCode)
-        } else {
-            AppLanguage.detectSystemDefault()
+        return runCatching {
+            val storage = prefs
+            val hasSelected = storage?.getBoolean(KEY_HAS_SELECTED, false) ?: false
+            val savedCode = storage?.getString(KEY_LANGUAGE_CODE, null)
+            val language = if (!savedCode.isNullOrBlank()) {
+                AppLanguage.fromCode(savedCode)
+            } else {
+                AppLanguage.detectSystemDefault()
+            }
+            LanguagePreferenceState(
+                language = language,
+                hasSelectedLanguage = hasSelected
+            )
+        }.getOrElse {
+            LanguagePreferenceState(
+                language = AppLanguage.detectSystemDefault(),
+                hasSelectedLanguage = false
+            )
         }
-        return LanguagePreferenceState(
-            language = language,
-            hasSelectedLanguage = hasSelected
-        )
     }
 
     fun previewLanguage(language: AppLanguage) {
@@ -40,13 +50,16 @@ class LanguagePreferences(context: Context) {
     }
 
     fun setLanguage(language: AppLanguage, markSelected: Boolean = true) {
-        prefs.edit()
-            .putString(KEY_LANGUAGE_CODE, language.code)
-            .putBoolean(KEY_HAS_SELECTED, markSelected || _state.value.hasSelectedLanguage)
-            .apply()
+        val nextSelected = markSelected || _state.value.hasSelectedLanguage
+        runCatching {
+            prefs?.edit()
+                ?.putString(KEY_LANGUAGE_CODE, language.code)
+                ?.putBoolean(KEY_HAS_SELECTED, nextSelected)
+                ?.apply()
+        }
         _state.value = LanguagePreferenceState(
             language = language,
-            hasSelectedLanguage = markSelected || _state.value.hasSelectedLanguage
+            hasSelectedLanguage = nextSelected
         )
     }
 

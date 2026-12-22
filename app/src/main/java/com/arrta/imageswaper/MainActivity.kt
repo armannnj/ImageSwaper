@@ -21,13 +21,14 @@ import com.arrta.imageswaper.ui.theme.ImageSwaperTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
-        )
+        runCatching {
+            enableEdgeToEdge(
+                statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+                navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
+            )
+        }
 
         val container = (application as ImageSwaperApp).container
-        val repository = container.repository
         val languagePreferences = container.languagePreferences
 
         setContent {
@@ -55,6 +56,7 @@ class MainActivity : ComponentActivity() {
                             }
                         )
                     } else {
+                        val repository = remember(container) { container.repository }
                         ImageSwaperNavGraph(
                             repository = repository,
                             selectedLanguage = languageState.language,

@@ -27,7 +27,7 @@ enum class AppLanguage(
         }
 
         fun detectSystemDefault(): AppLanguage {
-            val sysLang = Locale.getDefault().language
+            val sysLang = runCatching { Locale.getDefault().language }.getOrNull().orEmpty()
             return entries.firstOrNull { it.code.equals(sysLang, ignoreCase = true) } ?: ENGLISH
         }
     }

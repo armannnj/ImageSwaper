@@ -49,7 +49,7 @@
 <br />
 
 <a href="https://github.com/armannnj/ImageSwaper/releases/latest">
-  <img src="https://img.shields.io/badge/دانلود_آخرین_نسخه_APK-v1.1.0-10B981?style=for-the-badge&logo=android&logoColor=white" alt="دانلود APK" />
+  <img src="https://img.shields.io/badge/دانلود_آخرین_نسخه_APK-v1.1.1-10B981?style=for-the-badge&logo=android&logoColor=white" alt="دانلود APK" />
 </a>
 
 </div>

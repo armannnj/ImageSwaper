@@ -61,7 +61,7 @@ import com.arrta.imageswaper.ui.theme.TextSecondary
 
 private const val GITHUB_REPO_URL = "https://github.com/armannnj/ImageSwaper"
 private const val GITHUB_RELEASES_URL = "https://github.com/armannnj/ImageSwaper/releases"
-private const val APP_VERSION_DISPLAY = "v1.1.0"
+private const val APP_VERSION_DISPLAY = "v1.1.1"
 
 @Composable
 fun AboutScreen(
