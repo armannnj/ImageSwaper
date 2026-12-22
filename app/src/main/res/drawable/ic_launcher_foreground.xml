@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Left tilted delete-queue card accent -->
+    <group
+        android:pivotX="54"
+        android:pivotY="62"
+        android:rotation="-12">
+        <path
+            android:fillAlpha="0.85"
+            android:fillColor="#421220"
+            android:strokeWidth="1.6"
+            android:strokeColor="#FB7185"
+            android:pathData="M36,30L64,30A6,6 0,0 1,70 36L70,70A6,6 0,0 1,64 76L36,76A6,6 0,0 1,30 70L30,36A6,6 0,0 1,36 30Z" />
+    </group>
+    <!-- Right tilted keep card accent -->
+    <group
+        android:pivotX="54"
+        android:pivotY="62"
+        android:rotation="10">
+        <path
+            android:fillColor="#171A26"
+            android:strokeWidth="2"
+            android:strokeColor="#34D399"
+            android:pathData="M42,28L72,28A6,6 0,0 1,78 34L78,70A6,6 0,0 1,72 76L42,76A6,6 0,0 1,36 70L36,34A6,6 0,0 1,42 28Z" />
+        <!-- Minimalist mountain + sun photo motif -->
+        <path
+            android:fillColor="#818CF8"
+            android:pathData="M48,41m-4,0a4,4 0,1 1,8 0a4,4 0,1 1,-8 0" />
+        <path
+            android:fillColor="#34D399"
+            android:pathData="M41,67L52,53L60,62L66,55L73,67Z" />
+    </group>
+</vector>
