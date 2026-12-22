@@ -56,6 +56,12 @@
 
 ---
 
+<div align="center">
+
+<img src="assets/demo.gif" width="280" alt="نحوه کار برنامه" />
+
+</div>
+
 <div dir="rtl">
 
 ## 🎯 نحوه کارکرد برنامه

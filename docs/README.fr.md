@@ -35,6 +35,12 @@
 
 ---
 
+<div align="center">
+
+<img src="assets/demo.gif" width="280" alt="Comment ça marche" />
+
+</div>
+
 ## ✨ Fonctionnalités clés
 
 - 🃏 **Interface de balayage plein écran fluide** — Glissez à droite 🟢 pour garder ou à gauche 🔴 pour ajouter à la **File de suppression sûre** (aucune suppression immédiate).

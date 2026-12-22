@@ -35,6 +35,12 @@
 
 ---
 
+<div align="center">
+
+<img src="assets/demo.gif" width="280" alt="Cómo funciona" />
+
+</div>
+
 ## ✨ Características principales
 
 - 🃏 **Tarjetas deslizables a pantalla completa** — Desliza a la derecha 🟢 para conservar o a la izquierda 🔴 para añadir a la **Cola de eliminación segura** (nunca borra de inmediato).

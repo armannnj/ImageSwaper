@@ -38,6 +38,12 @@
 
 ---
 
+<div align="center">
+
+<img src="assets/demo.gif" width="280" alt="طريقة العمل" />
+
+</div>
+
 <div dir="rtl">
 
 ## ✨ أبرز المميزات

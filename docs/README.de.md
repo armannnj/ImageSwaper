@@ -35,6 +35,12 @@
 
 ---
 
+<div align="center">
+
+<img src="assets/demo.gif" width="280" alt="So funktioniert es" />
+
+</div>
+
 ## ✨ Hauptfunktionen
 
 - 🃏 **Flüssige Vollbild-Wischkarten** — Nach rechts wischen 🟢 zum Behalten oder nach links 🔴 für die **Sichere Löschliste** (kein sofortiges Löschen).

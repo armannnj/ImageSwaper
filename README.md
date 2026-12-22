@@ -58,6 +58,12 @@
 
 ---
 
+<div align="center">
+
+<img src="docs/assets/demo.gif" width="280" alt="How it works" />
+
+</div>
+
 ## 🎯 How It Works
 
 | Gesture / Action | Color Cue | Behavior |

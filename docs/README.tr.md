@@ -35,6 +35,12 @@
 
 ---
 
+<div align="center">
+
+<img src="assets/demo.gif" width="280" alt="Nasıl çalışır" />
+
+</div>
+
 ## ✨ Öne Çıkan Özellikler
 
 - 🃏 **Akıcı Tam Ekran Kaydırma** — Saklamak için sağa 🟢, **Güvenli Silme Kuyruğu**'na eklemek için sola 🔴 kaydırın (anında silme yapmaz).
