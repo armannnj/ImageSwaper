@@ -7,7 +7,6 @@ import androidx.lifecycle.viewModelScope
 import com.arrta.imageswaper.data.media.SystemDeleteAction
 import com.arrta.imageswaper.data.repository.PhotoCleanRepository
 import com.arrta.imageswaper.domain.model.QueuedPhoto
-import com.arrta.imageswaper.ui.components.FormatUtils
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -50,9 +49,20 @@ data class ReviewDeletionUiState(
             .sumOf { it.sizeBytes }
 }
 
+sealed interface ReviewFeedback {
+    data class RestoredSingle(val displayName: String) : ReviewFeedback
+    data class RestoredMultiple(val count: Int) : ReviewFeedback
+    data class RestoredAll(val count: Int) : ReviewFeedback
+    data object DeletionCancelled : ReviewFeedback
+    data class DeletedSuccess(val count: Int, val freedBytes: Long) : ReviewFeedback
+    data class CleanedMissing(val count: Int) : ReviewFeedback
+    data class DeleteFailed(val failedCount: Int) : ReviewFeedback
+    data class RawError(val message: String) : ReviewFeedback
+}
+
 sealed interface ReviewDeletionEvent {
     data class LaunchSystemDeletePrompt(val intentSender: IntentSender) : ReviewDeletionEvent
-    data class ShowMessage(val message: String) : ReviewDeletionEvent
+    data class ShowFeedback(val feedback: ReviewFeedback) : ReviewDeletionEvent
 }
 
 private data class LocalReviewState(
@@ -150,7 +160,9 @@ class ReviewDeletionViewModel(
         }
         viewModelScope.launch {
             repository.restorePhotosFromQueue(listOf(photo.mediaId))
-            _events.emit(ReviewDeletionEvent.ShowMessage("Restored ${photo.displayName}"))
+            _events.emit(
+                ReviewDeletionEvent.ShowFeedback(ReviewFeedback.RestoredSingle(photo.displayName))
+            )
         }
     }
 
@@ -161,9 +173,7 @@ class ReviewDeletionViewModel(
         viewModelScope.launch {
             repository.restorePhotosFromQueue(ids)
             _events.emit(
-                ReviewDeletionEvent.ShowMessage(
-                    "Restored ${ids.size} ${if (ids.size == 1) "photo" else "photos"}"
-                )
+                ReviewDeletionEvent.ShowFeedback(ReviewFeedback.RestoredMultiple(ids.size))
             )
         }
     }
@@ -195,7 +205,7 @@ class ReviewDeletionViewModel(
         viewModelScope.launch {
             repository.restorePhotosFromQueue(ids)
             _events.emit(
-                ReviewDeletionEvent.ShowMessage("Restored all ${ids.size} photos to safe state")
+                ReviewDeletionEvent.ShowFeedback(ReviewFeedback.RestoredAll(ids.size))
             )
         }
     }
@@ -251,9 +261,7 @@ class ReviewDeletionViewModel(
         if (!granted) {
             localState.update { it.copy(isDeleting = false) }
             viewModelScope.launch {
-                _events.emit(
-                    ReviewDeletionEvent.ShowMessage("Deletion cancelled — no photos were deleted.")
-                )
+                _events.emit(ReviewDeletionEvent.ShowFeedback(ReviewFeedback.DeletionCancelled))
             }
             return
         }
@@ -279,10 +287,8 @@ class ReviewDeletionViewModel(
                 localState.update { it.copy(isDeleting = false) }
                 if (deletedNow.isNotEmpty()) {
                     _events.emit(
-                        ReviewDeletionEvent.ShowMessage(
-                            "Permanently deleted ${deletedNow.size} " +
-                                "${if (deletedNow.size == 1) "photo" else "photos"} " +
-                                "(${FormatUtils.formatBytes(freedNowBytes)} freed)"
+                        ReviewDeletionEvent.ShowFeedback(
+                            ReviewFeedback.DeletedSuccess(deletedNow.size, freedNowBytes)
                         )
                     )
                 }
@@ -318,22 +324,22 @@ class ReviewDeletionViewModel(
                         freedBytesTotal = state.freedBytesTotal + freedBytes
                     )
                 }
-                val msg = when {
+                val feedback = when {
                     action.deletedIds.isNotEmpty() ->
-                        "Deleted ${action.deletedIds.size} " +
-                            "${if (action.deletedIds.size == 1) "photo" else "photos"} " +
-                            "(${FormatUtils.formatBytes(freedBytes)} freed)"
+                        ReviewFeedback.DeletedSuccess(action.deletedIds.size, freedBytes)
                     action.alreadyMissingIds.isNotEmpty() ->
-                        "Cleaned ${action.alreadyMissingIds.size} already-removed items from queue"
+                        ReviewFeedback.CleanedMissing(action.alreadyMissingIds.size)
                     else ->
-                        "Could not delete selected photos (${action.failedCount} failed)."
+                        ReviewFeedback.DeleteFailed(action.failedCount)
                 }
-                _events.emit(ReviewDeletionEvent.ShowMessage(msg))
+                _events.emit(ReviewDeletionEvent.ShowFeedback(feedback))
             }
 
             is SystemDeleteAction.Error -> {
                 localState.update { it.copy(isDeleting = false) }
-                _events.emit(ReviewDeletionEvent.ShowMessage(action.message))
+                _events.emit(
+                    ReviewDeletionEvent.ShowFeedback(ReviewFeedback.RawError(action.message))
+                )
             }
         }
     }

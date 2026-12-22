@@ -46,6 +46,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -74,6 +75,7 @@ import coil.imageLoader
 import coil.request.ImageRequest
 import com.arrta.imageswaper.domain.model.PhotoDecision
 import com.arrta.imageswaper.domain.model.PhotoItem
+import com.arrta.imageswaper.ui.i18n.LocalAppStrings
 import com.arrta.imageswaper.ui.theme.DeleteCoral
 import com.arrta.imageswaper.ui.theme.DeleteCoralContainer
 import com.arrta.imageswaper.ui.theme.GraphiteCard
@@ -346,6 +348,7 @@ private fun PhotoCardSurface(
     onToggleMetadata: () -> Unit
 ) {
     val context = LocalContext.current
+    val strings = LocalAppStrings.current
     val shape = RoundedCornerShape(28.dp)
 
     val imageRequest = remember(photo.uri) {
@@ -421,37 +424,41 @@ private fun PhotoCardSurface(
                 .align(Alignment.TopEnd)
                 .padding(14.dp)
                 .size(36.dp)
+                .graphicsLayer {
+                    alpha = (1f - abs(fraction()) * 4f).coerceIn(0f, 1f)
+                }
         ) {
             Icon(
                 imageVector = Icons.Outlined.Info,
-                contentDescription = "Toggle photo info",
+                contentDescription = strings.togglePhotoInfo,
                 modifier = Modifier.size(18.dp)
             )
         }
 
+        // Physical Left / Right alignment so stamps stay opposite the outgoing card edge in both LTR and RTL.
         SwipeStampBadge(
-            text = "KEEP",
-            subtext = "Safe in gallery",
+            text = strings.keepStamp,
+            subtext = strings.keepStampSub,
             icon = Icons.Rounded.CheckCircle,
             accentColor = KeepEmerald,
             containerColor = KeepEmeraldContainer,
             progress = { fraction().coerceIn(0f, 1f) },
             rotationDegrees = -10f,
             modifier = Modifier
-                .align(Alignment.TopStart)
+                .align(AbsoluteAlignment.TopLeft)
                 .padding(start = 22.dp, top = 26.dp)
         )
 
         SwipeStampBadge(
-            text = "DELETE",
-            subtext = "Add to queue",
+            text = strings.deleteStamp,
+            subtext = strings.deleteStampSub,
             icon = Icons.Rounded.Delete,
             accentColor = DeleteCoral,
             containerColor = DeleteCoralContainer,
             progress = { (-fraction()).coerceIn(0f, 1f) },
             rotationDegrees = 10f,
             modifier = Modifier
-                .align(Alignment.TopEnd)
+                .align(AbsoluteAlignment.TopRight)
                 .padding(end = 22.dp, top = 26.dp)
         )
 
@@ -504,7 +511,13 @@ private fun PhotoCardSurface(
                     val dimensions = FormatUtils.formatDimensions(photo.width, photo.height)
                     val meta = buildList {
                         add(photo.bucketName)
-                        add(FormatUtils.formatPhotoDate(photo.dateTakenMillis))
+                        add(
+                            FormatUtils.formatPhotoDate(
+                                epochMillis = photo.dateTakenMillis,
+                                locale = strings.language.toLocale(),
+                                unknownFallback = strings.unknownDate
+                            )
+                        )
                         if (dimensions != null) add(dimensions)
                     }
                     Text(

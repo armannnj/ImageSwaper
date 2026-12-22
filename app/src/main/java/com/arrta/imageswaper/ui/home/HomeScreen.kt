@@ -34,17 +34,22 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.FilterAlt
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SwipeRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -66,6 +71,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -89,6 +95,9 @@ import com.arrta.imageswaper.domain.model.AlbumItem
 import com.arrta.imageswaper.domain.model.ReviewSessionSummary
 import com.arrta.imageswaper.domain.model.StorageAccessState
 import com.arrta.imageswaper.ui.components.FormatUtils
+import com.arrta.imageswaper.ui.i18n.AppLanguage
+import com.arrta.imageswaper.ui.i18n.LocalAppStrings
+import com.arrta.imageswaper.ui.language.LanguagePickerDialog
 import com.arrta.imageswaper.ui.permissions.StoragePermissionHelper
 import com.arrta.imageswaper.ui.theme.BrandIndigo
 import com.arrta.imageswaper.ui.theme.BrandIndigoContainer
@@ -108,15 +117,21 @@ import com.arrta.imageswaper.ui.theme.TextSecondary
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
+    selectedLanguage: AppLanguage,
+    onLanguageSelected: (AppLanguage) -> Unit,
     onNavigateToSwipe: (Long) -> Unit,
-    onNavigateToReviewQueue: () -> Unit
+    onNavigateToReviewQueue: () -> Unit,
+    onNavigateToAbout: () -> Unit
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val strings = LocalAppStrings.current
+    val latestStrings by rememberUpdatedState(strings)
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     var hasRequestedPermissionOnce by rememberSaveable { mutableStateOf(false) }
     var showSearchBar by rememberSaveable { mutableStateOf(false) }
+    var showLanguageDialog by rememberSaveable { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
@@ -141,14 +156,40 @@ fun HomeScreen(
         viewModel.events.collect { event ->
             when (event) {
                 is HomeEvent.NavigateToSwipe -> onNavigateToSwipe(event.sessionId)
-                is HomeEvent.ShowMessage -> snackbarHostState.showSnackbar(event.message)
+                is HomeEvent.ShowFeedback -> {
+                    val s = latestStrings
+                    val message = when (val fb = event.feedback) {
+                        is HomeFeedback.NoPhotosInAlbum -> {
+                            val label = if (fb.albumId == AlbumItem.ALL_PHOTOS_ID) s.allPhotos else fb.albumName
+                            s.noPhotosFoundInAlbum(label)
+                        }
+                        is HomeFeedback.NoPhotosToReview -> {
+                            val label = if (fb.albumId == AlbumItem.ALL_PHOTOS_ID) s.allPhotos else fb.albumName
+                            s.noPhotosAvailableToReview(label)
+                        }
+                        HomeFeedback.SessionNoRemaining -> s.sessionHasNoRemaining
+                    }
+                    snackbarHostState.showSnackbar(message)
+                }
             }
         }
     }
 
-    // Resume or Start Fresh dialog when tapping an album that already has a paused session
+    if (showLanguageDialog) {
+        LanguagePickerDialog(
+            selectedLanguage = selectedLanguage,
+            onLanguageSelected = onLanguageSelected,
+            onDismiss = { showLanguageDialog = false }
+        )
+    }
+
     val resumeCandidate = uiState.promptResumeAlbum
     if (resumeCandidate != null && resumeCandidate.unfinishedSessionId != null) {
+        val albumLabel = if (resumeCandidate.id == AlbumItem.ALL_PHOTOS_ID) {
+            strings.allPhotos
+        } else {
+            resumeCandidate.name
+        }
         AlertDialog(
             onDismissRequest = viewModel::dismissResumePrompt,
             containerColor = GraphiteCard,
@@ -156,7 +197,7 @@ fun HomeScreen(
             textContentColor = TextSecondary,
             title = {
                 Text(
-                    text = "Resume ${resumeCandidate.name}?",
+                    text = strings.resumeDialogTitle(albumLabel),
                     style = MaterialTheme.typography.titleLarge
                 )
             },
@@ -164,9 +205,11 @@ fun HomeScreen(
                 val rem = (resumeCandidate.unfinishedTotalCount - resumeCandidate.unfinishedReviewedCount)
                     .coerceAtLeast(0)
                 Text(
-                    text = "You have an unfinished session with ${resumeCandidate.unfinishedReviewedCount} of " +
-                        "${resumeCandidate.unfinishedTotalCount} photos reviewed ($rem remaining). " +
-                        "Would you like to continue where you left off or start a new session?"
+                    text = strings.resumeDialogBody(
+                        resumeCandidate.unfinishedReviewedCount,
+                        resumeCandidate.unfinishedTotalCount,
+                        rem
+                    )
                 )
             },
             confirmButton = {
@@ -177,14 +220,14 @@ fun HomeScreen(
                         contentColor = ObsidianBackground
                     )
                 ) {
-                    Text("Resume Session")
+                    Text(strings.resumeSession)
                 }
             },
             dismissButton = {
                 TextButton(
                     onClick = { viewModel.startFreshSession(resumeCandidate) }
                 ) {
-                    Text("Start Fresh", color = TextSecondary)
+                    Text(strings.startFresh, color = TextSecondary)
                 }
             }
         )
@@ -200,12 +243,15 @@ fun HomeScreen(
                 canReadPhotos = uiState.accessState.canReadPhotos,
                 queuedCount = uiState.queuedCount,
                 showSearch = showSearchBar,
+                selectedLanguage = selectedLanguage,
                 onToggleSearch = {
                     showSearchBar = !showSearchBar
                     if (!showSearchBar) viewModel.onSearchQueryChanged("")
                 },
                 onRefresh = { viewModel.refreshGallery(showSpinner = true) },
-                onOpenQueue = onNavigateToReviewQueue
+                onOpenQueue = onNavigateToReviewQueue,
+                onOpenLanguagePicker = { showLanguageDialog = true },
+                onOpenAbout = onNavigateToAbout
             )
         },
         bottomBar = {
@@ -268,35 +314,47 @@ private fun HomeTopBar(
     canReadPhotos: Boolean,
     queuedCount: Int,
     showSearch: Boolean,
+    selectedLanguage: AppLanguage,
     onToggleSearch: () -> Unit,
     onRefresh: () -> Unit,
-    onOpenQueue: () -> Unit
+    onOpenQueue: () -> Unit,
+    onOpenLanguagePicker: () -> Unit,
+    onOpenAbout: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
+    var menuExpanded by remember { mutableStateOf(false) }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 14.dp),
+            .padding(horizontal = 18.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "Image Swaper",
+                text = strings.appName,
                 style = MaterialTheme.typography.headlineMedium,
-                color = TextPrimary
+                color = TextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             if (canReadPhotos) {
                 Text(
-                    text = "$totalPhotos photos  •  ${FormatUtils.formatBytes(totalBytes)}",
+                    text = "$totalPhotos ${strings.photoUnit(totalPhotos)}  •  ${FormatUtils.formatBytes(totalBytes)}",
                     style = MaterialTheme.typography.labelMedium,
-                    color = TextSecondary
+                    color = TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             } else {
                 Text(
-                    text = "Swipe rapidly to declutter your gallery",
+                    text = strings.homeTaglineNoAccess,
                     style = MaterialTheme.typography.labelMedium,
-                    color = TextSecondary
+                    color = TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -306,20 +364,18 @@ private fun HomeTopBar(
                 IconButton(onClick = onToggleSearch) {
                     Icon(
                         imageVector = if (showSearch) Icons.Rounded.Close else Icons.Outlined.Search,
-                        contentDescription = "Search albums",
+                        contentDescription = strings.searchAlbums,
                         tint = TextSecondary
                     )
                 }
                 IconButton(onClick = onRefresh) {
                     Icon(
                         imageVector = Icons.Outlined.Refresh,
-                        contentDescription = "Refresh gallery",
+                        contentDescription = strings.refresh,
                         tint = TextSecondary
                     )
                 }
             }
-
-            Spacer(modifier = Modifier.width(4.dp))
 
             Surface(
                 onClick = onOpenQueue,
@@ -331,20 +387,97 @@ private fun HomeTopBar(
                 )
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.DeleteOutline,
-                        contentDescription = "Review Deletion List",
+                        contentDescription = strings.reviewDeletionTitle,
                         tint = if (queuedCount > 0) DeleteCoral else TextSecondary,
                         modifier = Modifier.size(18.dp)
                     )
-                    Spacer(modifier = Modifier.width(5.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = queuedCount.toString(),
                         style = MaterialTheme.typography.labelLarge,
                         color = if (queuedCount > 0) DeleteCoral else TextSecondary
+                    )
+                }
+            }
+
+            // Three-dot overflow menu for Language & About
+            Box {
+                IconButton(onClick = { menuExpanded = true }) {
+                    Icon(
+                        imageVector = Icons.Rounded.MoreVert,
+                        contentDescription = strings.moreOptions,
+                        tint = TextPrimary
+                    )
+                }
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false },
+                    containerColor = GraphiteElevated,
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, HairlineBorder)
+                ) {
+                    DropdownMenuItem(
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.Language,
+                                contentDescription = null,
+                                tint = BrandIndigo,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        },
+                        text = {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text(
+                                    text = strings.menuLanguage,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = TextPrimary
+                                )
+                                Surface(
+                                    shape = CircleShape,
+                                    color = BrandIndigoContainer
+                                ) {
+                                    Text(
+                                        text = "${selectedLanguage.flagEmoji} ${selectedLanguage.nativeName}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = BrandIndigo,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onOpenLanguagePicker()
+                        }
+                    )
+                    DropdownMenuItem(
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.Info,
+                                contentDescription = null,
+                                tint = KeepEmerald,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        },
+                        text = {
+                            Text(
+                                text = strings.menuAbout,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = TextPrimary
+                            )
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onOpenAbout()
+                        }
                     )
                 }
             }
@@ -358,6 +491,8 @@ private fun DeletionQueueBottomBanner(
     totalBytes: Long,
     onClick: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
+
     Surface(
         onClick = onClick,
         color = GraphiteCard,
@@ -394,12 +529,12 @@ private fun DeletionQueueBottomBanner(
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(
-                        text = "$count ${if (count == 1) "photo" else "photos"} in deletion queue",
+                        text = strings.photosInQueueTitle(count),
                         style = MaterialTheme.typography.titleSmall,
                         color = TextPrimary
                     )
                     Text(
-                        text = "${FormatUtils.formatBytes(totalBytes)} ready to review & delete",
+                        text = strings.readyToReviewBytes(FormatUtils.formatBytes(totalBytes)),
                         style = MaterialTheme.typography.labelMedium,
                         color = DeleteCoral
                     )
@@ -415,7 +550,7 @@ private fun DeletionQueueBottomBanner(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Review",
+                        text = strings.review,
                         style = MaterialTheme.typography.labelLarge,
                         color = Color(0xFF25040D)
                     )
@@ -445,6 +580,7 @@ private fun GalleryBrowserContent(
     onToggleUnreviewedOnly: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val strings = LocalAppStrings.current
     val quickCategories = remember {
         listOf(
             AlbumCategory.CAMERA,
@@ -461,20 +597,18 @@ private fun GalleryBrowserContent(
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Android 14+ Partial Photo Access management banner
         if (uiState.accessState == StorageAccessState.PARTIAL) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 PartialAccessBanner(onManageClick = onManagePartialAccess)
             }
         }
 
-        // Optional search bar
         if (showSearchBar) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 OutlinedTextField(
                     value = uiState.searchQuery,
                     onValueChange = onSearchQueryChanged,
-                    placeholder = { Text("Filter albums or folders...", color = TextMuted) },
+                    placeholder = { Text(strings.searchAlbumsHint, color = TextMuted) },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Outlined.Search,
@@ -487,7 +621,7 @@ private fun GalleryBrowserContent(
                             IconButton(onClick = { onSearchQueryChanged("") }) {
                                 Icon(
                                     imageVector = Icons.Outlined.Close,
-                                    contentDescription = "Clear search",
+                                    contentDescription = strings.clearSearch,
                                     tint = TextSecondary
                                 )
                             }
@@ -508,7 +642,6 @@ private fun GalleryBrowserContent(
             }
         }
 
-        // Unfinished Sessions section
         if (uiState.unfinishedSessions.isNotEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 UnfinishedSessionsSection(
@@ -519,7 +652,6 @@ private fun GalleryBrowserContent(
             }
         }
 
-        // All Photos Hero Card
         val allPhotos = uiState.allPhotosAlbum
         if (allPhotos != null) {
             item(span = { GridItemSpan(maxLineSpan) }) {
@@ -531,7 +663,6 @@ private fun GalleryBrowserContent(
             }
         }
 
-        // Category Quick Filters & Unreviewed Mode Toggle
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column {
                 Row(
@@ -540,7 +671,7 @@ private fun GalleryBrowserContent(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Albums & Folders",
+                        text = strings.albumsAndFolders,
                         style = MaterialTheme.typography.titleLarge,
                         color = TextPrimary
                     )
@@ -569,7 +700,11 @@ private fun GalleryBrowserContent(
                             )
                             Spacer(modifier = Modifier.width(5.dp))
                             Text(
-                                text = if (uiState.unreviewedOnlyMode) "Unreviewed first" else "Include kept",
+                                text = if (uiState.unreviewedOnlyMode) {
+                                    strings.unreviewedFirst
+                                } else {
+                                    strings.includeKept
+                                },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (uiState.unreviewedOnlyMode) BrandIndigo else TextSecondary
                             )
@@ -586,7 +721,7 @@ private fun GalleryBrowserContent(
                         FilterChip(
                             selected = uiState.selectedCategoryFilter == null,
                             onClick = { onCategorySelected(null) },
-                            label = { Text("All Folders") },
+                            label = { Text(strings.allFolders) },
                             colors = FilterChipDefaults.filterChipColors(
                                 containerColor = GraphiteCard,
                                 labelColor = TextSecondary,
@@ -615,7 +750,7 @@ private fun GalleryBrowserContent(
                                     modifier = Modifier.size(16.dp)
                                 )
                             },
-                            label = { Text(category.label) },
+                            label = { Text(strings.categoryName(category)) },
                             colors = FilterChipDefaults.filterChipColors(
                                 containerColor = GraphiteCard,
                                 labelColor = TextSecondary,
@@ -634,7 +769,6 @@ private fun GalleryBrowserContent(
             }
         }
 
-        // Albums Grid or Empty Filter State
         val visibleAlbums = uiState.filteredAlbums
         if (visibleAlbums.isEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }) {
@@ -659,16 +793,18 @@ private fun GalleryBrowserContent(
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
                             text = if (uiState.selectedCategoryFilter != null) {
-                                "No ${uiState.selectedCategoryFilter.label} folder found on device"
+                                strings.noCategoryFolderFound(
+                                    strings.categoryName(uiState.selectedCategoryFilter)
+                                )
                             } else {
-                                "No matching albums found"
+                                strings.noMatchingAlbums
                             },
                             style = MaterialTheme.typography.titleMedium,
                             color = TextPrimary
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Try selecting All Folders or refreshing your media library.",
+                            text = strings.tryAllFoldersHint,
                             style = MaterialTheme.typography.bodyMedium,
                             color = TextSecondary
                         )
@@ -693,6 +829,8 @@ private fun GalleryBrowserContent(
 private fun PartialAccessBanner(
     onManageClick: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
+
     Surface(
         shape = RoundedCornerShape(18.dp),
         color = GraphiteCard,
@@ -708,19 +846,19 @@ private fun PartialAccessBanner(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Selected Photos Access Active",
+                    text = strings.partialAccessTitle,
                     style = MaterialTheme.typography.titleSmall,
                     color = TextPrimary
                 )
                 Text(
-                    text = "Showing only photos you shared with Image Swaper.",
+                    text = strings.partialAccessSubtitle,
                     style = MaterialTheme.typography.labelMedium,
                     color = TextSecondary
                 )
             }
             Spacer(modifier = Modifier.width(10.dp))
             TextButton(onClick = onManageClick) {
-                Text("Manage", color = BrandIndigo, fontWeight = FontWeight.SemiBold)
+                Text(strings.manage, color = BrandIndigo, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -732,16 +870,16 @@ private fun UnfinishedSessionsSection(
     onResume: (Long) -> Unit,
     onDiscard: (Long) -> Unit
 ) {
+    val strings = LocalAppStrings.current
+
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-            text = "Unfinished Sessions",
+            text = strings.unfinishedSessions,
             style = MaterialTheme.typography.titleMedium,
             color = TextPrimary
         )
         Spacer(modifier = Modifier.height(10.dp))
         if (sessions.size == 1) {
-            // A lone card fills the row. (Never use fillMaxWidth inside a LazyRow:
-            // its width constraint is unbounded and the card collapses.)
             val session = sessions.first()
             UnfinishedSessionCard(
                 session = session,
@@ -777,6 +915,13 @@ private fun UnfinishedSessionCard(
     onDiscard: () -> Unit
 ) {
     val context = LocalContext.current
+    val strings = LocalAppStrings.current
+    val displayTitle = if (session.albumId == AlbumItem.ALL_PHOTOS_ID) {
+        strings.allPhotos
+    } else {
+        session.albumName
+    }
+
     Surface(
         onClick = onResume,
         shape = RoundedCornerShape(22.dp),
@@ -810,14 +955,18 @@ private fun UnfinishedSessionCard(
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = session.albumName,
+                        text = displayTitle,
                         style = MaterialTheme.typography.titleMedium,
                         color = TextPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "${session.reviewedCount}/${session.totalCount} reviewed  •  ${session.remainingCount} left",
+                        text = strings.reviewedAndLeft(
+                            session.reviewedCount,
+                            session.totalCount,
+                            session.remainingCount
+                        ),
                         style = MaterialTheme.typography.labelMedium,
                         color = TextSecondary
                     )
@@ -828,7 +977,7 @@ private fun UnfinishedSessionCard(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Close,
-                        contentDescription = "Dismiss unfinished session",
+                        contentDescription = strings.dismissUnfinished,
                         tint = TextMuted,
                         modifier = Modifier.size(16.dp)
                     )
@@ -855,7 +1004,7 @@ private fun UnfinishedSessionCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Kept ${session.keptCount}  •  Queued ${session.queuedDeleteCount}",
+                    text = strings.keptAndQueued(session.keptCount, session.queuedDeleteCount),
                     style = MaterialTheme.typography.labelSmall,
                     color = TextSecondary
                 )
@@ -875,7 +1024,7 @@ private fun UnfinishedSessionCard(
                         )
                         Spacer(modifier = Modifier.width(3.dp))
                         Text(
-                            text = "Resume",
+                            text = strings.resume,
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = ObsidianBackground
@@ -894,6 +1043,8 @@ private fun AllPhotosHeroCard(
     onClick: () -> Unit
 ) {
     val context = LocalContext.current
+    val strings = LocalAppStrings.current
+
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(26.dp),
@@ -921,9 +1072,9 @@ private fun AllPhotosHeroCard(
                     .background(
                         Brush.horizontalGradient(
                             colors = listOf(
-                                ObsidianBackground.copy(alpha = 0.93f),
+                                ObsidianBackground.copy(alpha = 0.90f),
                                 ObsidianBackground.copy(alpha = 0.78f),
-                                ObsidianBackground.copy(alpha = 0.48f)
+                                ObsidianBackground.copy(alpha = 0.65f)
                             )
                         )
                     )
@@ -957,7 +1108,7 @@ private fun AllPhotosHeroCard(
                             )
                             Spacer(modifier = Modifier.width(5.dp))
                             Text(
-                                text = "FULL GALLERY",
+                                text = strings.fullGalleryBadge,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = BrandIndigo
@@ -972,7 +1123,7 @@ private fun AllPhotosHeroCard(
                             border = BorderStroke(1.dp, KeepEmerald.copy(alpha = 0.45f))
                         ) {
                             Text(
-                                text = "${album.unreviewedCount} unreviewed",
+                                text = strings.unreviewedBadge(album.unreviewedCount),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = KeepEmerald,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
@@ -988,13 +1139,13 @@ private fun AllPhotosHeroCard(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "All Photos",
+                            text = strings.allPhotos,
                             style = MaterialTheme.typography.headlineSmall,
                             color = TextPrimary
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "${album.photoCount} photos  •  ${FormatUtils.formatBytes(album.totalSizeBytes)}",
+                            text = "${album.photoCount} ${strings.photoUnit(album.photoCount)}  •  ${FormatUtils.formatBytes(album.totalSizeBytes)}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = TextSecondary
                         )
@@ -1010,9 +1161,9 @@ private fun AllPhotosHeroCard(
                         ) {
                             Text(
                                 text = when {
-                                    album.hasUnfinishedSession -> "Resume"
-                                    unreviewedOnlyMode && album.unreviewedCount > 0 -> "Clean Now"
-                                    else -> "Start"
+                                    album.hasUnfinishedSession -> strings.resume
+                                    unreviewedOnlyMode && album.unreviewedCount > 0 -> strings.cleanNow
+                                    else -> strings.start
                                 },
                                 style = MaterialTheme.typography.labelLarge,
                                 color = ObsidianBackground
@@ -1040,6 +1191,7 @@ private fun AlbumGridCard(
     onClick: () -> Unit
 ) {
     val context = LocalContext.current
+    val strings = LocalAppStrings.current
     val accent = FormatUtils.categoryAccentColor(album.category)
     val categoryIcon = FormatUtils.categoryIcon(album.category)
 
@@ -1082,7 +1234,6 @@ private fun AlbumGridCard(
                     )
             )
 
-            // Top row: category icon chip + optional unfinished badge
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1097,7 +1248,7 @@ private fun AlbumGridCard(
                 ) {
                     Icon(
                         imageVector = categoryIcon,
-                        contentDescription = album.category.label,
+                        contentDescription = strings.categoryName(album.category),
                         tint = accent,
                         modifier = Modifier
                             .padding(7.dp)
@@ -1125,7 +1276,7 @@ private fun AlbumGridCard(
                         border = BorderStroke(1.dp, HairlineBorder)
                     ) {
                         Text(
-                            text = "${album.unreviewedCount} new",
+                            text = strings.newPhotosBadge(album.unreviewedCount),
                             style = MaterialTheme.typography.labelSmall,
                             color = KeepEmerald,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -1134,7 +1285,6 @@ private fun AlbumGridCard(
                 }
             }
 
-            // Bottom info
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
@@ -1150,7 +1300,7 @@ private fun AlbumGridCard(
                 )
                 Spacer(modifier = Modifier.height(3.dp))
                 Text(
-                    text = "${album.photoCount} ${if (album.photoCount == 1) "photo" else "photos"}  •  ${FormatUtils.formatBytes(album.totalSizeBytes)}",
+                    text = "${album.photoCount} ${strings.photoUnit(album.photoCount)}  •  ${FormatUtils.formatBytes(album.totalSizeBytes)}",
                     style = MaterialTheme.typography.labelMedium,
                     color = TextSecondary,
                     maxLines = 1,
@@ -1168,6 +1318,8 @@ private fun PermissionOnboardingContent(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val strings = LocalAppStrings.current
+
     Column(
         modifier = modifier.padding(horizontal = 28.dp),
         verticalArrangement = Arrangement.Center,
@@ -1192,7 +1344,7 @@ private fun PermissionOnboardingContent(
         Spacer(modifier = Modifier.height(24.dp))
 
         Text(
-            text = "Clean your gallery in minutes",
+            text = strings.onboardingTitle,
             style = MaterialTheme.typography.headlineSmall,
             color = TextPrimary
         )
@@ -1200,7 +1352,7 @@ private fun PermissionOnboardingContent(
         Spacer(modifier = Modifier.height(10.dp))
 
         Text(
-            text = "Swipe right to keep photos, or swipe left to queue unwanted shots. Nothing is ever deleted until your explicit final confirmation.",
+            text = strings.onboardingSubtitle,
             style = MaterialTheme.typography.bodyLarge,
             color = TextSecondary
         )
@@ -1219,18 +1371,18 @@ private fun PermissionOnboardingContent(
             ) {
                 FeatureBulletRow(
                     accent = KeepEmerald,
-                    title = "Swipe Right = Keep",
-                    subtitle = "Photo stays untouched in its album"
+                    title = strings.bulletKeepTitle,
+                    subtitle = strings.bulletKeepSub
                 )
                 FeatureBulletRow(
                     accent = DeleteCoral,
-                    title = "Swipe Left = Deletion Queue",
-                    subtitle = "Review, restore, or batch delete whenever ready"
+                    title = strings.bulletDeleteTitle,
+                    subtitle = strings.bulletDeleteSub
                 )
                 FeatureBulletRow(
                     accent = BrandIndigo,
-                    title = "100% Local & Private",
-                    subtitle = "Photos never leave your device"
+                    title = strings.bulletPrivateTitle,
+                    subtitle = strings.bulletPrivateSub
                 )
             }
         }
@@ -1248,7 +1400,7 @@ private fun PermissionOnboardingContent(
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(
-                text = "Allow Photo Access",
+                text = strings.allowPhotoAccess,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -1264,7 +1416,7 @@ private fun PermissionOnboardingContent(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = "Open System App Settings",
+                    text = strings.openSystemSettings,
                     style = MaterialTheme.typography.labelLarge,
                     color = TextPrimary
                 )

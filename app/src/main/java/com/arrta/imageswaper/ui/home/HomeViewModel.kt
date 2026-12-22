@@ -49,9 +49,15 @@ data class HomeUiState(
         }
 }
 
+sealed interface HomeFeedback {
+    data class NoPhotosInAlbum(val albumId: String, val albumName: String) : HomeFeedback
+    data class NoPhotosToReview(val albumId: String, val albumName: String) : HomeFeedback
+    data object SessionNoRemaining : HomeFeedback
+}
+
 sealed interface HomeEvent {
     data class NavigateToSwipe(val sessionId: Long) : HomeEvent
-    data class ShowMessage(val message: String) : HomeEvent
+    data class ShowFeedback(val feedback: HomeFeedback) : HomeEvent
 }
 
 private data class GallerySnapshot(
@@ -162,7 +168,9 @@ class HomeViewModel(
 
     fun onAlbumClicked(album: AlbumItem) {
         if (album.photoCount <= 0) {
-            _events.tryEmit(HomeEvent.ShowMessage("No photos found in ${album.name}."))
+            _events.tryEmit(
+                HomeEvent.ShowFeedback(HomeFeedback.NoPhotosInAlbum(album.id, album.name))
+            )
             return
         }
         viewModelScope.launch {
@@ -198,7 +206,9 @@ class HomeViewModel(
             if (sessionId != null) {
                 _events.emit(HomeEvent.NavigateToSwipe(sessionId))
             } else {
-                _events.emit(HomeEvent.ShowMessage("No photos available to review in ${album.name}."))
+                _events.emit(
+                    HomeEvent.ShowFeedback(HomeFeedback.NoPhotosToReview(album.id, album.name))
+                )
             }
         }
     }
@@ -210,7 +220,7 @@ class HomeViewModel(
             if (ready) {
                 _events.emit(HomeEvent.NavigateToSwipe(sessionId))
             } else {
-                _events.emit(HomeEvent.ShowMessage("That session has no remaining photos to review."))
+                _events.emit(HomeEvent.ShowFeedback(HomeFeedback.SessionNoRemaining))
                 refreshGallery(showSpinner = false)
             }
         }

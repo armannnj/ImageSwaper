@@ -5,8 +5,12 @@ import com.arrta.imageswaper.domain.model.AlbumCategory
 import com.arrta.imageswaper.domain.model.ReviewSessionSummary
 import com.arrta.imageswaper.domain.model.SessionStatus
 import com.arrta.imageswaper.ui.components.FormatUtils
+import com.arrta.imageswaper.ui.i18n.AppLanguage
+import com.arrta.imageswaper.ui.i18n.stringsFor
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ImageSwaperDomainTest {
@@ -87,5 +91,25 @@ class ImageSwaperDomainTest {
         assertEquals("1.50 GB", FormatUtils.formatBytes((1.5 * 1_073_741_824).toLong()))
         assertEquals("4032×3024", FormatUtils.formatDimensions(4032, 3024))
         assertNull(FormatUtils.formatDimensions(0, 1080))
+    }
+
+    @Test
+    fun appLanguages_verifyRtlFlagsAndNonBlankTranslations() {
+        assertTrue(AppLanguage.PERSIAN.isRtl)
+        assertTrue(AppLanguage.ARABIC.isRtl)
+        assertFalse(AppLanguage.ENGLISH.isRtl)
+        assertFalse(AppLanguage.SPANISH.isRtl)
+        assertEquals(AppLanguage.PERSIAN, AppLanguage.fromCode("fa"))
+        assertEquals(AppLanguage.ENGLISH, AppLanguage.fromCode("unknown"))
+
+        AppLanguage.entries.forEach { lang ->
+            val s = stringsFor(lang)
+            assertEquals(lang, s.language)
+            assertTrue(s.welcomeTitle.isNotBlank())
+            assertTrue(s.aboutTitle.isNotBlank())
+            assertTrue(s.menuLanguage.isNotBlank())
+            assertTrue(s.menuAbout.isNotBlank())
+            assertTrue(s.endSession.isNotBlank())
+        }
     }
 }

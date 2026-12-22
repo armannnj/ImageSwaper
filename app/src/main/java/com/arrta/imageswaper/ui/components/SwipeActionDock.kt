@@ -32,7 +32,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.arrta.imageswaper.ui.i18n.LocalAppStrings
 import com.arrta.imageswaper.ui.theme.DeleteCoral
+import com.arrta.imageswaper.ui.i18n.LocalAppStrings
 import com.arrta.imageswaper.ui.theme.DeleteCoralContainer
 import com.arrta.imageswaper.ui.theme.GraphiteCard
 import com.arrta.imageswaper.ui.theme.GraphiteElevated
@@ -54,6 +56,7 @@ fun SwipeActionDock(
     onKeepClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val strings = LocalAppStrings.current
     val deleteHighlight = (-dragDirectionHint).coerceIn(0f, 1f)
     val keepHighlight = dragDirectionHint.coerceIn(0f, 1f)
 
@@ -73,7 +76,7 @@ fun SwipeActionDock(
         ) {
             DockActionButton(
                 icon = Icons.AutoMirrored.Rounded.Undo,
-                label = "Undo",
+                label = strings.undo,
                 buttonSize = 52.dp,
                 iconSize = 22.dp,
                 enabled = enabled && canUndo,
@@ -88,7 +91,7 @@ fun SwipeActionDock(
 
             DockActionButton(
                 icon = Icons.Rounded.DeleteOutline,
-                label = "Delete",
+                label = strings.delete,
                 buttonSize = 68.dp,
                 iconSize = 30.dp,
                 enabled = enabled,
@@ -103,7 +106,7 @@ fun SwipeActionDock(
 
             DockActionButton(
                 icon = Icons.Rounded.Check,
-                label = "Keep",
+                label = strings.keep,
                 buttonSize = 68.dp,
                 iconSize = 30.dp,
                 enabled = enabled,

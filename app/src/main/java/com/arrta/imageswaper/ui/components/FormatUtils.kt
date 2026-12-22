@@ -52,16 +52,22 @@ object FormatUtils {
         }
     }
 
-    fun formatPhotoDate(epochMillis: Long, includeTime: Boolean = false): String {
-        if (epochMillis <= 0L) return "Unknown date"
+    fun formatPhotoDate(
+        epochMillis: Long,
+        includeTime: Boolean = false,
+        locale: Locale = Locale.getDefault(),
+        unknownFallback: String = "Unknown date"
+    ): String {
+        if (epochMillis <= 0L) return unknownFallback
         return runCatching {
             val zoned = Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault())
-            if (includeTime) {
-                photoDateTimeFormatter.format(zoned)
+            val formatter = if (includeTime) {
+                photoDateTimeFormatter.withLocale(locale)
             } else {
-                photoDateFormatter.format(zoned)
+                photoDateFormatter.withLocale(locale)
             }
-        }.getOrDefault("Unknown date")
+            formatter.format(zoned)
+        }.getOrDefault(unknownFallback)
     }
 
     fun formatDimensions(width: Int, height: Int): String? {

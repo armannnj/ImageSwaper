@@ -63,6 +63,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,11 +85,10 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.arrta.imageswaper.domain.model.QueuedPhoto
 import com.arrta.imageswaper.ui.components.FormatUtils
+import com.arrta.imageswaper.ui.i18n.LocalAppStrings
 import com.arrta.imageswaper.ui.theme.BrandIndigo
 import com.arrta.imageswaper.ui.theme.DeleteCoral
-import com.arrta.imageswaper.ui.theme.DeleteCoralContainer
 import com.arrta.imageswaper.ui.theme.GraphiteCard
-import com.arrta.imageswaper.ui.theme.GraphiteElevated
 import com.arrta.imageswaper.ui.theme.HairlineBorder
 import com.arrta.imageswaper.ui.theme.KeepEmerald
 import com.arrta.imageswaper.ui.theme.KeepEmeraldContainer
@@ -103,6 +103,8 @@ fun ReviewDeletionScreen(
     viewModel: ReviewDeletionViewModel,
     onNavigateBack: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
+    val latestStrings by rememberUpdatedState(strings)
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -118,6 +120,7 @@ fun ReviewDeletionScreen(
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
+            val s = latestStrings
             when (event) {
                 is ReviewDeletionEvent.LaunchSystemDeletePrompt -> {
                     runCatching {
@@ -125,18 +128,30 @@ fun ReviewDeletionScreen(
                         systemDeleteLauncher.launch(request)
                     }.onFailure {
                         viewModel.onSystemDeletePromptResult(granted = false)
-                        snackbarHostState.showSnackbar("Unable to open system confirmation dialog.")
+                        snackbarHostState.showSnackbar(s.systemDialogErrorMsg)
                     }
                 }
 
-                is ReviewDeletionEvent.ShowMessage -> {
-                    snackbarHostState.showSnackbar(event.message)
+                is ReviewDeletionEvent.ShowFeedback -> {
+                    val msg = when (val fb = event.feedback) {
+                        is ReviewFeedback.RestoredSingle -> s.restoredSingleMsg(fb.displayName)
+                        is ReviewFeedback.RestoredMultiple -> s.restoredMultipleMsg(fb.count)
+                        is ReviewFeedback.RestoredAll -> s.restoredAllMsg(fb.count)
+                        ReviewFeedback.DeletionCancelled -> s.deletionCancelledMsg
+                        is ReviewFeedback.DeletedSuccess -> s.deletedSuccessMsg(
+                            fb.count,
+                            FormatUtils.formatBytes(fb.freedBytes)
+                        )
+                        is ReviewFeedback.CleanedMissing -> s.cleanedMissingMsg(fb.count)
+                        is ReviewFeedback.DeleteFailed -> s.deleteFailedMsg(fb.failedCount)
+                        is ReviewFeedback.RawError -> fb.message
+                    }
+                    snackbarHostState.showSnackbar(msg)
                 }
             }
         }
     }
 
-    // Explicit final permanent deletion confirmation dialog
     val confirmation = uiState.pendingConfirmation
     if (confirmation != null) {
         val count = confirmation.targetIds.size
@@ -153,7 +168,7 @@ fun ReviewDeletionScreen(
             },
             title = {
                 Text(
-                    text = "Permanently delete $count ${if (count == 1) "photo" else "photos"}?",
+                    text = strings.confirmDeleteTitle(count),
                     style = MaterialTheme.typography.titleLarge,
                     color = TextPrimary,
                     textAlign = TextAlign.Center
@@ -161,10 +176,10 @@ fun ReviewDeletionScreen(
             },
             text = {
                 Text(
-                    text = "You are about to permanently remove $count " +
-                        "${if (count == 1) "photo" else "photos"} " +
-                        "(${FormatUtils.formatBytes(confirmation.totalBytes)}) from your device. " +
-                        "Android will confirm final removal. Deleted photos cannot be recovered here.",
+                    text = strings.confirmDeleteBody(
+                        count,
+                        FormatUtils.formatBytes(confirmation.totalBytes)
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextSecondary
                 )
@@ -178,34 +193,33 @@ fun ReviewDeletionScreen(
                     )
                 ) {
                     Text(
-                        text = "Delete Permanently",
+                        text = strings.deletePermanently,
                         fontWeight = FontWeight.Bold
                     )
                 }
             },
             dismissButton = {
                 TextButton(onClick = viewModel::dismissFinalConfirmation) {
-                    Text("Cancel", color = TextPrimary)
+                    Text(strings.cancel, color = TextPrimary)
                 }
             }
         )
     }
 
-    // Restore All confirmation dialog
     if (uiState.showRestoreAllConfirm) {
         AlertDialog(
             onDismissRequest = viewModel::dismissRestoreAllConfirm,
             containerColor = GraphiteCard,
             title = {
                 Text(
-                    text = "Restore all ${uiState.queuedPhotos.size} photos?",
+                    text = strings.restoreAllTitle(uiState.queuedPhotos.size),
                     style = MaterialTheme.typography.titleLarge,
                     color = TextPrimary
                 )
             },
             text = {
                 Text(
-                    text = "All marked photos will be removed from the deletion queue and kept safely in your gallery.",
+                    text = strings.restoreAllBody,
                     color = TextSecondary
                 )
             },
@@ -217,18 +231,17 @@ fun ReviewDeletionScreen(
                         contentColor = Color(0xFF032118)
                     )
                 ) {
-                    Text("Restore All", fontWeight = FontWeight.Bold)
+                    Text(strings.restoreAll, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = viewModel::dismissRestoreAllConfirm) {
-                    Text("Cancel", color = TextSecondary)
+                    Text(strings.cancel, color = TextSecondary)
                 }
             }
         )
     }
 
-    // Full-screen inspect & restore preview lightbox
     val previewPhoto = uiState.previewPhoto
     if (previewPhoto != null) {
         PhotoInspectDialog(
@@ -344,6 +357,8 @@ private fun ReviewTopBar(
     onBackClick: () -> Unit,
     onSelectAllOrClear: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -363,25 +378,25 @@ private fun ReviewTopBar(
                     } else {
                         Icons.AutoMirrored.Rounded.ArrowBack
                     },
-                    contentDescription = "Back",
+                    contentDescription = strings.back,
                     tint = TextPrimary
                 )
             }
             Column {
                 Text(
                     text = if (selectedCount > 0) {
-                        "$selectedCount Selected"
+                        strings.selectedTitle(selectedCount)
                     } else {
-                        "Review Deletion List"
+                        strings.reviewDeletionTitle
                     },
                     style = MaterialTheme.typography.titleLarge,
                     color = TextPrimary
                 )
                 if (totalCount > 0) {
                     val subtitle = if (selectedCount > 0) {
-                        "${FormatUtils.formatBytes(selectedBytes)} selected of $totalCount"
+                        strings.selectedOfTotal(FormatUtils.formatBytes(selectedBytes), totalCount)
                     } else {
-                        "$totalCount ${if (totalCount == 1) "photo" else "photos"}  •  ${FormatUtils.formatBytes(totalBytes)} to free"
+                        strings.photosToFreeSubtitle(totalCount, FormatUtils.formatBytes(totalBytes))
                     }
                     Text(
                         text = subtitle,
@@ -395,7 +410,7 @@ private fun ReviewTopBar(
         if (totalCount > 0) {
             TextButton(onClick = onSelectAllOrClear) {
                 Text(
-                    text = if (areAllSelected) "Clear" else "Select All",
+                    text = if (areAllSelected) strings.clear else strings.selectAll,
                     style = MaterialTheme.typography.labelLarge,
                     color = BrandIndigo
                 )
@@ -406,6 +421,8 @@ private fun ReviewTopBar(
 
 @Composable
 private fun SafetyBannerCard() {
+    val strings = LocalAppStrings.current
+
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = GraphiteCard,
@@ -424,7 +441,7 @@ private fun SafetyBannerCard() {
             )
             Spacer(modifier = Modifier.width(10.dp))
             Text(
-                text = "Nothing is deleted yet. Tap a photo to inspect, tap undo on any card to restore, or long-press to multi-select.",
+                text = strings.safetyBanner,
                 style = MaterialTheme.typography.bodyMedium,
                 color = TextSecondary
             )
@@ -444,6 +461,7 @@ private fun QueuedPhotoGridTile(
     onQuickRestore: () -> Unit
 ) {
     val context = LocalContext.current
+    val strings = LocalAppStrings.current
     val shape = RoundedCornerShape(18.dp)
 
     Box(
@@ -492,7 +510,6 @@ private fun QueuedPhotoGridTile(
                 )
         )
 
-        // Selection toggle circle in top-right
         Surface(
             onClick = onSelectToggle,
             shape = CircleShape,
@@ -510,7 +527,7 @@ private fun QueuedPhotoGridTile(
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Rounded.Check,
-                        contentDescription = "Selected",
+                        contentDescription = null,
                         tint = ObsidianBackground,
                         modifier = Modifier.size(16.dp)
                     )
@@ -518,7 +535,6 @@ private fun QueuedPhotoGridTile(
             }
         }
 
-        // Bottom row: size pill + single-tap restore button
         Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -547,7 +563,7 @@ private fun QueuedPhotoGridTile(
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.Undo,
-                            contentDescription = "Restore photo",
+                            contentDescription = strings.restorePhoto,
                             tint = UndoAmber,
                             modifier = Modifier.size(16.dp)
                         )
@@ -569,6 +585,8 @@ private fun ReviewBottomActionBar(
     onRestoreClick: () -> Unit,
     onDeleteClick: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
+
     Surface(
         color = GraphiteCard,
         border = BorderStroke(1.dp, HairlineBorder),
@@ -599,10 +617,11 @@ private fun ReviewBottomActionBar(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = if (isMultiSelect) "Restore ($selectedCount)" else "Restore All",
+                    text = if (isMultiSelect) strings.restoreSelected(selectedCount) else strings.restoreAll,
                     style = MaterialTheme.typography.labelLarge,
                     color = KeepEmerald,
-                    maxLines = 1
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
@@ -631,9 +650,15 @@ private fun ReviewBottomActionBar(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     val label = if (isMultiSelect) {
-                        "Delete ($selectedCount • ${FormatUtils.formatBytes(selectedBytes)})"
+                        strings.deleteSelectedWithBytes(
+                            selectedCount,
+                            FormatUtils.formatBytes(selectedBytes)
+                        )
                     } else {
-                        "Delete All ($totalCount • ${FormatUtils.formatBytes(totalBytes)})"
+                        strings.deleteAllWithBytes(
+                            totalCount,
+                            FormatUtils.formatBytes(totalBytes)
+                        )
                     }
                     Text(
                         text = label,
@@ -655,6 +680,7 @@ private fun PhotoInspectDialog(
     onRestore: () -> Unit
 ) {
     val context = LocalContext.current
+    val strings = LocalAppStrings.current
     var zoom by remember(photo.mediaId) { mutableFloatStateOf(1f) }
     var pan by remember(photo.mediaId) { mutableStateOf(Offset.Zero) }
     val transformState = rememberTransformableState { zoomChange, offsetChange, _ ->
@@ -698,7 +724,11 @@ private fun PhotoInspectDialog(
                                 photo.bucketName,
                                 FormatUtils.formatBytes(photo.sizeBytes),
                                 dims,
-                                FormatUtils.formatPhotoDate(photo.dateTakenMillis)
+                                FormatUtils.formatPhotoDate(
+                                    epochMillis = photo.dateTakenMillis,
+                                    locale = strings.language.toLocale(),
+                                    unknownFallback = strings.unknownDate
+                                )
                             ).joinToString("  •  "),
                             style = MaterialTheme.typography.labelSmall,
                             color = TextSecondary
@@ -707,7 +737,7 @@ private fun PhotoInspectDialog(
                     IconButton(onClick = onDismiss) {
                         Icon(
                             imageVector = Icons.Rounded.Close,
-                            contentDescription = "Close preview",
+                            contentDescription = strings.close,
                             tint = TextPrimary
                         )
                     }
@@ -752,7 +782,7 @@ private fun PhotoInspectDialog(
                         contentPadding = PaddingValues(vertical = 14.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Keep in Queue", color = TextPrimary)
+                        Text(strings.keepInQueue, color = TextPrimary)
                     }
 
                     Button(
@@ -771,7 +801,7 @@ private fun PhotoInspectDialog(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Restore Photo", fontWeight = FontWeight.Bold)
+                        Text(strings.restorePhoto, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -786,6 +816,8 @@ private fun EmptyQueueState(
     onBackToAlbums: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val strings = LocalAppStrings.current
+
     Column(
         modifier = modifier.padding(horizontal = 28.dp),
         verticalArrangement = Arrangement.Center,
@@ -811,26 +843,26 @@ private fun EmptyQueueState(
 
         if (freedCount > 0) {
             Text(
-                text = "Storage Reclaimed!",
+                text = strings.storageReclaimedTitle,
                 style = MaterialTheme.typography.headlineMedium,
                 color = TextPrimary
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "Permanently deleted $freedCount ${if (freedCount == 1) "photo" else "photos"} and freed ${FormatUtils.formatBytes(freedBytes)} of space.",
+                text = strings.storageReclaimedBody(freedCount, FormatUtils.formatBytes(freedBytes)),
                 style = MaterialTheme.typography.bodyLarge,
                 color = KeepEmerald,
                 textAlign = TextAlign.Center
             )
         } else {
             Text(
-                text = "Deletion Queue is Empty",
+                text = strings.emptyQueueTitle,
                 style = MaterialTheme.typography.headlineSmall,
                 color = TextPrimary
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "Swipe left on unwanted photos during a cleaning session to queue them here for final review.",
+                text = strings.emptyQueueBody,
                 style = MaterialTheme.typography.bodyLarge,
                 color = TextSecondary,
                 textAlign = TextAlign.Center
@@ -849,7 +881,7 @@ private fun EmptyQueueState(
             contentPadding = PaddingValues(vertical = 15.dp, horizontal = 28.dp)
         ) {
             Text(
-                text = "Back to Albums",
+                text = strings.backToAlbums,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )

@@ -6,6 +6,15 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.arrta.imageswaper.ui.i18n.LocalAppStrings
+import com.arrta.imageswaper.ui.i18n.stringsFor
+import com.arrta.imageswaper.ui.language.LanguageOnboardingScreen
 import com.arrta.imageswaper.ui.navigation.ImageSwaperNavGraph
 import com.arrta.imageswaper.ui.theme.ImageSwaperTheme
 
@@ -17,11 +26,44 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
         )
 
-        val repository = (application as ImageSwaperApp).container.repository
+        val container = (application as ImageSwaperApp).container
+        val repository = container.repository
+        val languagePreferences = container.languagePreferences
 
         setContent {
-            ImageSwaperTheme {
-                ImageSwaperNavGraph(repository = repository)
+            val languageState by languagePreferences.state.collectAsStateWithLifecycle()
+            val appStrings = remember(languageState.language) {
+                stringsFor(languageState.language)
+            }
+            val layoutDirection = if (languageState.language.isRtl) {
+                LayoutDirection.Rtl
+            } else {
+                LayoutDirection.Ltr
+            }
+
+            CompositionLocalProvider(
+                LocalAppStrings provides appStrings,
+                LocalLayoutDirection provides layoutDirection
+            ) {
+                ImageSwaperTheme {
+                    if (!languageState.hasSelectedLanguage) {
+                        LanguageOnboardingScreen(
+                            selectedLanguage = languageState.language,
+                            onPreviewLanguage = languagePreferences::previewLanguage,
+                            onConfirmLanguage = { language ->
+                                languagePreferences.setLanguage(language, markSelected = true)
+                            }
+                        )
+                    } else {
+                        ImageSwaperNavGraph(
+                            repository = repository,
+                            selectedLanguage = languageState.language,
+                            onLanguageSelected = { language ->
+                                languagePreferences.setLanguage(language, markSelected = true)
+                            }
+                        )
+                    }
+                }
             }
         }
     }

@@ -55,11 +55,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.arrta.imageswaper.domain.model.AlbumItem
 import com.arrta.imageswaper.domain.model.PhotoDecision
 import com.arrta.imageswaper.domain.model.ReviewSessionSummary
 import com.arrta.imageswaper.ui.components.FormatUtils
 import com.arrta.imageswaper.ui.components.SwipeActionDock
 import com.arrta.imageswaper.ui.components.SwipeablePhotoDeck
+import com.arrta.imageswaper.ui.i18n.LocalAppStrings
 import com.arrta.imageswaper.ui.theme.BrandIndigo
 import com.arrta.imageswaper.ui.theme.DeleteCoral
 import com.arrta.imageswaper.ui.theme.DeleteCoralContainer
@@ -79,6 +81,7 @@ fun SwipeScreen(
     onNavigateHome: () -> Unit,
     onNavigateToReviewQueue: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     var activeDragHint by remember { mutableFloatStateOf(0f) }
@@ -106,21 +109,21 @@ fun SwipeScreen(
             textContentColor = TextSecondary,
             title = {
                 Text(
-                    text = "Session Saved",
+                    text = strings.sessionSavedTitle,
                     style = MaterialTheme.typography.titleLarge
                 )
             },
             text = {
                 val progressText = if (session != null && session.remainingCount > 0) {
-                    "Your progress (${session.reviewedCount} of ${session.totalCount} reviewed) has been saved so you can resume anytime. "
+                    strings.sessionSavedProgress(session.reviewedCount, session.totalCount)
                 } else {
-                    "All current review decisions have been saved. "
+                    strings.sessionSavedFallback
                 }
                 Text(
-                    text = progressText +
-                        "You currently have ${uiState.globalQueuedCount} " +
-                        "${if (uiState.globalQueuedCount == 1) "photo" else "photos"} " +
-                        "(${FormatUtils.formatBytes(uiState.globalQueuedBytes)}) marked in the deletion queue."
+                    text = progressText + strings.sessionSavedQueueInfo(
+                        uiState.globalQueuedCount,
+                        FormatUtils.formatBytes(uiState.globalQueuedBytes)
+                    )
                 )
             },
             confirmButton = {
@@ -132,14 +135,14 @@ fun SwipeScreen(
                     )
                 ) {
                     Text(
-                        text = "Review Deletion List (${uiState.globalQueuedCount})",
+                        text = strings.reviewDeletionListCount(uiState.globalQueuedCount),
                         fontWeight = FontWeight.Bold
                     )
                 }
             },
             dismissButton = {
                 TextButton(onClick = viewModel::onSaveAndReturnHome) {
-                    Text("Delete Later", color = TextPrimary)
+                    Text(strings.deleteLater, color = TextPrimary)
                 }
             }
         )
@@ -268,11 +271,17 @@ private fun SwipeTopBar(
     onOpenQueueClick: () -> Unit,
     onEndSessionClick: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
     val animatedProgress by animateFloatAsState(
         targetValue = session?.progressFraction ?: 0f,
         animationSpec = tween(250),
         label = "sessionProgress"
     )
+    val albumTitle = when {
+        session == null -> strings.reviewingFallback
+        session.albumId == AlbumItem.ALL_PHOTOS_ID -> strings.allPhotos
+        else -> session.albumName
+    }
 
     Column(
         modifier = Modifier
@@ -292,13 +301,13 @@ private fun SwipeTopBar(
                 IconButton(onClick = onBackClick) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Save and go back",
+                        contentDescription = strings.back,
                         tint = TextPrimary
                     )
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = session?.albumName ?: "Reviewing",
+                        text = albumTitle,
                         style = MaterialTheme.typography.titleMedium,
                         color = TextPrimary,
                         maxLines = 1,
@@ -306,9 +315,13 @@ private fun SwipeTopBar(
                     )
                     if (session != null) {
                         val subtitle = if (isCompleted) {
-                            "All ${session.totalCount} reviewed  •  0 remaining"
+                            strings.allReviewedZeroLeft(session.totalCount)
                         } else {
-                            "Photo $currentPhotoNumber of ${session.totalCount}  •  ${session.remainingCount} left"
+                            strings.photoProgressCounter(
+                                currentPhotoNumber,
+                                session.totalCount,
+                                session.remainingCount
+                            )
                         }
                         Text(
                             text = subtitle,
@@ -335,7 +348,7 @@ private fun SwipeTopBar(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.DeleteOutline,
-                                contentDescription = "Queued for deletion",
+                                contentDescription = strings.reviewDeletionTitle,
                                 tint = DeleteCoral,
                                 modifier = Modifier.size(15.dp)
                             )
@@ -370,7 +383,7 @@ private fun SwipeTopBar(
                             )
                             Spacer(modifier = Modifier.width(5.dp))
                             Text(
-                                text = "End Session",
+                                text = strings.endSession,
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = TextPrimary
@@ -408,6 +421,13 @@ private fun SessionCompletedView(
     onBackHome: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val strings = LocalAppStrings.current
+    val albumTitle = if (session.albumId == AlbumItem.ALL_PHOTOS_ID) {
+        strings.allPhotos
+    } else {
+        session.albumName
+    }
+
     Column(
         modifier = modifier
             .navigationBarsPadding()
@@ -434,7 +454,7 @@ private fun SessionCompletedView(
         Spacer(modifier = Modifier.height(22.dp))
 
         Text(
-            text = "Session Complete",
+            text = strings.sessionCompleteTitle,
             style = MaterialTheme.typography.headlineMedium,
             color = TextPrimary
         )
@@ -442,7 +462,7 @@ private fun SessionCompletedView(
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
-            text = "You reviewed all ${session.totalCount} photos in ${session.albumName}.",
+            text = strings.sessionCompleteBody(session.totalCount, albumTitle),
             style = MaterialTheme.typography.bodyLarge,
             color = TextSecondary,
             textAlign = TextAlign.Center
@@ -455,15 +475,15 @@ private fun SessionCompletedView(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             StatSummaryTile(
-                label = "Kept Safe",
+                label = strings.keptSafe,
                 value = session.keptCount.toString(),
-                subValue = "Untouched",
+                subValue = strings.untouched,
                 accent = KeepEmerald,
                 container = KeepEmeraldContainer.copy(alpha = 0.55f),
                 modifier = Modifier.weight(1f)
             )
             StatSummaryTile(
-                label = "Marked to Delete",
+                label = strings.markedToDelete,
                 value = session.queuedDeleteCount.toString(),
                 subValue = FormatUtils.formatBytes(sessionQueuedBytes),
                 accent = DeleteCoral,
@@ -492,7 +512,10 @@ private fun SessionCompletedView(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Review Deletion List ($globalQueuedCount  •  ${FormatUtils.formatBytes(globalQueuedBytes)})",
+                    text = strings.reviewDeletionListWithBytes(
+                        globalQueuedCount,
+                        FormatUtils.formatBytes(globalQueuedBytes)
+                    ),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold
                 )
@@ -508,7 +531,7 @@ private fun SessionCompletedView(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = "Delete Later (Back to Albums)",
+                    text = strings.deleteLaterBack,
                     style = MaterialTheme.typography.labelLarge,
                     color = TextPrimary
                 )
@@ -525,7 +548,7 @@ private fun SessionCompletedView(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = "Back to Albums",
+                    text = strings.backToAlbums,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -543,7 +566,7 @@ private fun SessionCompletedView(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = "Undo Last Photo Decision",
+                    text = strings.undoLastDecision,
                     style = MaterialTheme.typography.labelLarge,
                     color = UndoAmber
                 )

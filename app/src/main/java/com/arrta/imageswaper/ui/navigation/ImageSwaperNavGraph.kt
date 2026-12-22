@@ -15,8 +15,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.arrta.imageswaper.data.repository.PhotoCleanRepository
+import com.arrta.imageswaper.ui.about.AboutScreen
 import com.arrta.imageswaper.ui.home.HomeScreen
 import com.arrta.imageswaper.ui.home.HomeViewModel
+import com.arrta.imageswaper.ui.i18n.AppLanguage
 import com.arrta.imageswaper.ui.review.ReviewDeletionScreen
 import com.arrta.imageswaper.ui.review.ReviewDeletionViewModel
 import com.arrta.imageswaper.ui.swipe.SwipeScreen
@@ -27,13 +29,16 @@ private object Routes {
     const val HOME = "home"
     const val SWIPE = "swipe/{sessionId}"
     const val REVIEW = "review_queue"
+    const val ABOUT = "about"
 
     fun swipeRoute(sessionId: Long): String = "swipe/$sessionId"
 }
 
 @Composable
 fun ImageSwaperNavGraph(
-    repository: PhotoCleanRepository
+    repository: PhotoCleanRepository,
+    selectedLanguage: AppLanguage,
+    onLanguageSelected: (AppLanguage) -> Unit
 ) {
     val navController = rememberNavController()
 
@@ -74,6 +79,8 @@ fun ImageSwaperNavGraph(
             )
             HomeScreen(
                 viewModel = homeViewModel,
+                selectedLanguage = selectedLanguage,
+                onLanguageSelected = onLanguageSelected,
                 onNavigateToSwipe = { sessionId ->
                     navController.navigate(Routes.swipeRoute(sessionId)) {
                         launchSingleTop = true
@@ -81,6 +88,11 @@ fun ImageSwaperNavGraph(
                 },
                 onNavigateToReviewQueue = {
                     navController.navigate(Routes.REVIEW) {
+                        launchSingleTop = true
+                    }
+                },
+                onNavigateToAbout = {
+                    navController.navigate(Routes.ABOUT) {
                         launchSingleTop = true
                     }
                 }
@@ -118,6 +130,14 @@ fun ImageSwaperNavGraph(
             )
             ReviewDeletionScreen(
                 viewModel = reviewViewModel,
+                onNavigateBack = {
+                    navController.popBackStack()
+                }
+            )
+        }
+
+        composable(route = Routes.ABOUT) {
+            AboutScreen(
                 onNavigateBack = {
                     navController.popBackStack()
                 }
