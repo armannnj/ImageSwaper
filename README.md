@@ -4,6 +4,14 @@ A modern, privacy-first Android photo gallery cleaner built with **Kotlin**, **J
 
 ---
 
+## Download
+
+Download the latest signed APK from the [GitHub Releases](https://github.com/armannnj/ImageSwaper/releases/latest) page.
+
+> **Note:** Because this is a self-signed open-source APK distributed outside the Google Play Store, Android's Play Protect may display an "Unrecognized app" prompt on first install—tap **More details → Install anyway** to proceed.
+
+---
+
 ## Features
 
 - **Full-Screen Swipe Review**: Smooth physics-driven card deck with directional **KEEP** (swipe right) and **DELETE** queue (swipe left) visual stamps, haptic feedback, and zero-flicker image preloading.
